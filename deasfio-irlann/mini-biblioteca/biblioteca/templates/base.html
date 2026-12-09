@@ -36,6 +36,24 @@
             text-decoration: none;
         }
 
+        .header-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .account-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .account-actions form {
+            margin: 0;
+            max-width: none;
+        }
+
         main {
             padding: 32px 0;
         }
@@ -149,6 +167,18 @@
     <header>
         <div class="header-content">
             <a href="{% url 'book_list' %}">Mini Biblioteca</a>
+            <nav class="account-actions">
+                {% if user.is_authenticated %}
+                    <span>{{ user.get_full_name|default:user.email }}</span>
+                    <form method="post" action="{% url 'users:logout' %}">
+                        {% csrf_token %}
+                        <button type="submit">Sair</button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'users:login' %}">Entrar</a>
+                    <a href="{% url 'users:signup' %}">Cadastre-se</a>
+                {% endif %}
+            </nav>
         </div>
     </header>
     <main>

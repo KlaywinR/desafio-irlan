@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import ProtectedError
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -60,6 +61,11 @@ class BookValidationTests(TestCase):
 
 class CoverUploadTests(TestCase):
     def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            email="capa@example.com",
+            password="Senha-segura-123",
+        )
+        self.client.force_login(self.user)
         self.media_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.media_dir.cleanup)
         override = override_settings(MEDIA_ROOT=self.media_dir.name)
@@ -138,6 +144,7 @@ class CoverUploadTests(TestCase):
         book = Book.objects.get(title="Livro com capa")
         self.assertRedirects(response, reverse("author_detail", args=[author.pk]))
         self.assertTrue(book.capa.name.startswith("capas/"))
+        self.assertEqual(book.registered_by, self.user)
         self.assertContains(self.client.get(reverse("book_list")), book.capa.url)
         self.assertContains(
             self.client.get(reverse("author_detail", args=[author.pk])),
@@ -180,9 +187,18 @@ class ModelTests(TestCase):
 
 class ViewTests(TestCase):
     def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            email="dono@example.com",
+            password="Senha-segura-123",
+        )
+        self.client.force_login(self.user)
         self.a1 = Author.objects.create(name="Autor Um")
         self.a2 = Author.objects.create(name="Autor Dois")
-        self.book = Book.objects.create(title="Livro Coautoria", year_of_publication=2020)
+        self.book = Book.objects.create(
+            title="Livro Coautoria",
+            year_of_publication=2020,
+            registered_by=self.user,
+        )
         self.book.authors.add(self.a1, self.a2)
 
     def test_lista_tem_link_para_cada_autor(self):
@@ -280,6 +296,7 @@ class ViewTests(TestCase):
             reverse("author_detail", args=[self.a1.pk]),
         )
         self.assertEqual(book.categories.count(), 0)
+        self.assertEqual(book.registered_by, self.user)
 
     def test_titulo_curto_e_ano_futuro_sao_exibidos_no_formulario(self):
         response = self.client.post(
@@ -383,3 +400,30 @@ class ViewTests(TestCase):
 
         self.assertRedirects(response, reverse("book_list"))
         self.assertFalse(Book.objects.filter(pk=self.book.pk).exists())
+
+    def test_outro_usuario_nao_pode_editar_ou_excluir_livro(self):
+        other_user = get_user_model().objects.create_user(
+            email="outro@example.com",
+            password="Senha-segura-123",
+        )
+        self.client.force_login(other_user)
+
+        self.assertEqual(
+            self.client.get(reverse("book_edit", args=[self.book.pk])).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("book_edit", args=[self.book.pk]),
+                {
+                    "title": "Alteração não autorizada",
+                    "authors": [self.a1.pk],
+                    "year_of_publication": 2021,
+                },
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(reverse("book_delete", args=[self.book.pk])).status_code,
+            404,
+        )

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Cadastre-se | Mini Biblioteca{% endblock %}
+
+{% block content %}
+    <h1>Cadastre-se</h1>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Criar conta</button>
+    </form>
+{% endblock %}
