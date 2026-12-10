@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.db.models import Count, ProtectedError
 from django.db.models.signals import pre_delete
@@ -73,6 +74,14 @@ class Book(models.Model):
             validar_tamanho_arquivo,
             FileExtensionValidator(allowed_extensions=["jpg", "jpeg", "png"]),
         ],
+    )
+    registered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="books",
+        null=True,
+        blank=True,
+        verbose_name="cadastrado por",
     )
 
     def __str__(self):

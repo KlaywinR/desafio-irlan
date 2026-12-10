@@ -26,14 +26,31 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Book)
 class BookAdmin(admin.ModelAdmin):
-    list_display = ("title", "authors_list", "year_of_publication", "available")
-    search_fields = ("title", "authors__name")
+    list_display = (
+        "title",
+        "authors_list",
+        "year_of_publication",
+        "available",
+        "registered_by",
+    )
+    search_fields = ("title", "authors__name", "registered_by__email")
     list_filter = ("available", "categories")
     filter_horizontal = ("authors", "categories")
+    exclude = ("registered_by",)
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .filter(registered_by=request.user)
+            .prefetch_related("authors")
+        )
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.registered_by = request.user
+        super().save_model(request, obj, form, change)
 
     @admin.display(description="Autores")
     def authors_list(self, obj):
         return ", ".join(author.name for author in obj.authors.all())
-
-    def get_queryset(self, request):
-        return super().get_queryset(request).prefetch_related("authors")

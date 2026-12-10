@@ -1,4 +1,5 @@
 from django.db.models import Count, Q
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.urls import reverse, reverse_lazy
 from django.views.generic import (
     CreateView,
@@ -20,7 +21,7 @@ def book_counts():
     )
 
 
-class BookListView(ListView):
+class BookListView(LoginRequiredMixin, ListView):
     model = Book
     template_name = "book_list.html"
     context_object_name = "books"
@@ -35,7 +36,7 @@ class BookListView(ListView):
         return context
 
 
-class AuthorCreateView(CreateView):
+class AuthorCreateView(LoginRequiredMixin, CreateView):
     model = Author
     form_class = AuthorForm
     template_name = "author_form.html"
@@ -46,7 +47,7 @@ class AuthorCreateView(CreateView):
         return reverse("author_detail", kwargs={"pk": self.object.pk})
 
 
-class AuthorDetailView(DetailView):
+class AuthorDetailView(LoginRequiredMixin, DetailView):
     model = Author
     template_name = "author_detail.html"
     context_object_name = "author"
@@ -74,11 +75,15 @@ class BookAuthorRedirectMixin:
         return reverse("author_detail", kwargs={"pk": author.pk})
 
 
-class BookCreateView(BookAuthorRedirectMixin, CreateView):
+class BookCreateView(LoginRequiredMixin, BookAuthorRedirectMixin, CreateView):
     model = Book
     form_class = BookForm
     template_name = "book_form.html"
     context_object_name = "book"
+
+    def form_valid(self, form):
+        form.instance.registered_by = self.request.user
+        return super().form_valid(form)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -86,11 +91,14 @@ class BookCreateView(BookAuthorRedirectMixin, CreateView):
         return context
 
 
-class BookUpdateView(BookAuthorRedirectMixin, UpdateView):
+class BookUpdateView(LoginRequiredMixin, BookAuthorRedirectMixin, UpdateView):
     model = Book
     form_class = BookForm
     template_name = "book_form.html"
     context_object_name = "book"
+
+    def get_queryset(self):
+        return super().get_queryset().filter(registered_by=self.request.user)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -98,14 +106,17 @@ class BookUpdateView(BookAuthorRedirectMixin, UpdateView):
         return context
 
 
-class BookDeleteView(DeleteView):
+class BookDeleteView(LoginRequiredMixin, DeleteView):
     model = Book
     template_name = "livro_confirm_delete.html"
     context_object_name = "book"
     success_url = reverse_lazy("book_list")
 
+    def get_queryset(self):
+        return super().get_queryset().filter(registered_by=self.request.user)
 
-class AboutView(TemplateView):
+
+class AboutView(LoginRequiredMixin, TemplateView):
     template_name = "about.html"
 
     def get_context_data(self, **kwargs):
